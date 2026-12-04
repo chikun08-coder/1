@@ -1,0 +1,6 @@
+{
+  "name": "税理士試験 STUDY OS (ZEI-FIT) - Muscle+型ダッシュボード",
+  "description": "税理士試験（住民税最優先・酒税法・簿記論・財務諸表論）4科目900時間合格に向けたMuscle+型学習ダッシュボード。5段階理論特訓、計算スピード自己ベスト計測、Gemini厳格採点、NotebookLM連携ハブ搭載。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

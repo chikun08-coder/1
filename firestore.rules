@@ -1,0 +1,388 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidSubjectId(sub) {
+      return sub is string && sub.size() <= 32 && sub in ['resident', 'liquor', 'bookkeeping', 'financial'];
+    }
+
+    // Entity validators (Strict Keys, Type Safety, Size Bounds, Identity Integrity)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'email', 'subjects', 'syncVersion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'subjects', 'syncVersion', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 256
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && data.subjects is list && data.subjects.size() <= 10
+        && (data.subjects.size() == 0 || data.subjects[0] is map)
+        && data.syncVersion is number && data.syncVersion >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTheoryProgress(data) {
+      return data.keys().hasAll(['ownerId', 'theoryId', 'theoryNumber', 'currentStage', 'bestScore', 'bestTimeSeconds', 'pillarStatuses', 'history', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'theoryId', 'theoryNumber', 'currentStage', 'bestScore',
+          'bestTimeSeconds', 'lastPracticed', 'pillarStatuses', 'history', 'srs',
+          'isCustomTheory', 'customTitle', 'customCategory', 'customSubjectId',
+          'customLv4FullText', 'customLv2Outline', 'customLv3KeyRequirements',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.theoryId)
+        && data.theoryNumber is string && data.theoryNumber.size() > 0 && data.theoryNumber.size() <= 32
+        && data.currentStage is number && data.currentStage >= 1 && data.currentStage <= 5
+        && data.bestScore is number && data.bestScore >= 0 && data.bestScore <= 100
+        && data.bestTimeSeconds is number && data.bestTimeSeconds >= 0
+        && (!('lastPracticed' in data) || (data.lastPracticed is string && data.lastPracticed.size() <= 32))
+        && data.pillarStatuses is map && data.pillarStatuses.size() <= 100
+        && data.history is list && data.history.size() <= 100
+        && (data.history.size() == 0 || data.history[0] is map)
+        && (!('srs' in data) || (data.srs is map && data.srs.size() <= 20))
+        && (!('isCustomTheory' in data) || data.isCustomTheory is bool)
+        && (!('customTitle' in data) || (data.customTitle is string && data.customTitle.size() <= 200))
+        && (!('customCategory' in data) || (data.customCategory is string && data.customCategory.size() <= 100))
+        && (!('customSubjectId' in data) || isValidSubjectId(data.customSubjectId))
+        && (!('customLv4FullText' in data) || (data.customLv4FullText is string && data.customLv4FullText.size() <= 30000))
+        && (!('customLv2Outline' in data) || (data.customLv2Outline is list && data.customLv2Outline.size() <= 50 && (data.customLv2Outline.size() == 0 || data.customLv2Outline[0] is string)))
+        && (!('customLv3KeyRequirements' in data) || (data.customLv3KeyRequirements is list && data.customLv3KeyRequirements.size() <= 50 && (data.customLv3KeyRequirements.size() == 0 || data.customLv3KeyRequirements[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll(['ownerId', 'sessionId', 'date', 'subjectId', 'minutes', 'type', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sessionId', 'date', 'subjectId', 'minutes', 'type', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.sessionId)
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && isValidSubjectId(data.subjectId)
+        && data.minutes is number && data.minutes >= 0 && data.minutes <= 1440
+        && data.type is string && data.type.size() <= 32 && data.type in ['theory', 'calculation', 'exam', 'anki']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalculationRecord(data) {
+      return data.keys().hasAll(['ownerId', 'calcId', 'subjectId', 'title', 'category', 'targetTimeSeconds', 'bestTimeSeconds', 'consecutiveCorrect', 'logs', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'calcId', 'subjectId', 'title', 'category', 'targetTimeSeconds', 'bestTimeSeconds', 'consecutiveCorrect', 'logs', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.calcId)
+        && isValidSubjectId(data.subjectId)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 100
+        && data.targetTimeSeconds is number && data.targetTimeSeconds >= 0
+        && data.bestTimeSeconds is number && data.bestTimeSeconds >= 0
+        && data.consecutiveCorrect is number && data.consecutiveCorrect >= 0
+        && data.logs is list && data.logs.size() <= 100
+        && (data.logs.size() == 0 || data.logs[0] is map)
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnkiCardRecord(data) {
+      return data.keys().hasAll(['ownerId', 'cardId', 'subjectId', 'deckName', 'front', 'back', 'intervalDays', 'repetitions', 'easeFactor', 'nextReviewDate', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'cardId', 'subjectId', 'theoryId', 'deckName', 'front', 'back',
+          'commuteFront', 'commuteBack', 'keyPoint', 'sourceExam', 'tag',
+          'intervalDays', 'repetitions', 'easeFactor', 'learningStep', 'relearning', 'dueAt',
+          'lapses', 'isDeleted', 'deckMovedAt',
+          'nextReviewDate', 'lastReviewedDate', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.cardId)
+        && isValidSubjectId(data.subjectId)
+        && (!('theoryId' in data) || (data.theoryId is string && data.theoryId.size() <= 128))
+        && data.deckName is string && data.deckName.size() <= 200
+        && data.front is string && data.front.size() > 0 && data.front.size() <= 2000
+        && data.back is string && data.back.size() > 0 && data.back.size() <= 4000
+        && (!('commuteFront' in data) || (data.commuteFront is string && data.commuteFront.size() <= 2000))
+        && (!('commuteBack' in data) || (data.commuteBack is string && data.commuteBack.size() <= 4000))
+        && (!('keyPoint' in data) || (data.keyPoint is string && data.keyPoint.size() <= 500))
+        && (!('sourceExam' in data) || (data.sourceExam is string && data.sourceExam.size() <= 100))
+        && (!('tag' in data) || (data.tag is string && data.tag.size() <= 100))
+        && data.intervalDays is number && data.intervalDays >= 0
+        && data.repetitions is number && data.repetitions >= 0
+        && data.easeFactor is number && data.easeFactor >= 1.0
+        && (!('learningStep' in data) || (data.learningStep is number && data.learningStep >= 0 && data.learningStep <= 10))
+        && (!('relearning' in data) || data.relearning is bool)
+        && (!('dueAt' in data) || (data.dueAt is number && data.dueAt >= 0))
+        && (!('lapses' in data) || (data.lapses is number && data.lapses >= 0))
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('deckMovedAt' in data) || (data.deckMovedAt is number && data.deckMovedAt >= 0))
+        && data.nextReviewDate is string && data.nextReviewDate.size() <= 32
+        && (!('lastReviewedDate' in data) || (data.lastReviewedDate is string && data.lastReviewedDate.size() <= 32))
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMilestoneRecord(data) {
+      return data.keys().hasAll(['ownerId', 'monthKey', 'label', 'phase', 'phaseName', 'targetMasteredPillars', 'targetTotalHours', 'focusTheoriesNote', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'monthKey', 'label', 'phase', 'phaseName', 'targetMasteredPillars', 'targetTotalHours', 'focusTheoriesNote', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.monthKey)
+        && data.label is string && data.label.size() > 0 && data.label.size() <= 64
+        && data.phase is string && data.phase.size() <= 32 && data.phase in ['basic', 'applied', 'pre_exam', 'exam']
+        && data.phaseName is string && data.phaseName.size() <= 64
+        && data.targetMasteredPillars is number && data.targetMasteredPillars >= 0
+        && data.targetTotalHours is number && data.targetTotalHours >= 0
+        && data.focusTheoriesNote is string && data.focusTheoriesNote.size() <= 300
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyMenuRecord(data) {
+      return data.keys().hasAll(['ownerId', 'menuKey', 'kind', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'menuKey', 'kind', 'completedIds', 'doneFlag', 'numValue', 'idList', 'reviewCounts', 'clientUpdatedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.menuKey)
+        && data.kind is string && data.kind.size() <= 32 && data.kind in ['completed_items', 'done_flag', 'quota', 'daily_ids', 'anki_review_log']
+        && (!('completedIds' in data) || (data.completedIds is map && data.completedIds.size() <= 200))
+        && (!('doneFlag' in data) || data.doneFlag is bool)
+        && (!('numValue' in data) || data.numValue is number)
+        && (!('idList' in data) || (data.idList is list && data.idList.size() <= 100 && (data.idList.size() == 0 || data.idList[0] is string)))
+        && (!('reviewCounts' in data) || (data.reviewCounts is map && data.reviewCounts.size() <= 62))
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessageRecord(data) {
+      return data.keys().hasAll(['ownerId', 'messageId', 'role', 'content', 'timestampLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'messageId', 'role', 'content', 'timestampLabel', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.messageId)
+        && data.role is string && data.role.size() <= 32 && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() <= 15000
+        && data.timestampLabel is string && data.timestampLabel.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-isolated user root & subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'subjects', 'syncVersion', 'updatedAt']);
+      allow delete: if false;
+
+      match /theoryProgress/{theoryId} {
+        allow get: if isValidId(userId) && isValidId(theoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(theoryId)
+          && isOwner(userId)
+          && isValidTheoryProgress(incoming())
+          && incoming().theoryId == theoryId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(theoryId)
+          && isOwner(userId)
+          && isValidTheoryProgress(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().theoryId == existing().theoryId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theoryNumber', 'currentStage', 'bestScore', 'bestTimeSeconds',
+            'lastPracticed', 'pillarStatuses', 'history', 'srs',
+            'isCustomTheory', 'customTitle', 'customCategory', 'customSubjectId',
+            'customLv4FullText', 'customLv2Outline', 'customLv3KeyRequirements',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /studySessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidStudySession(incoming())
+          && incoming().sessionId == sessionId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidStudySession(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().sessionId == existing().sessionId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'subjectId', 'minutes', 'type', 'notes', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /calculations/{calcId} {
+        allow get: if isValidId(userId) && isValidId(calcId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(calcId)
+          && isOwner(userId)
+          && isValidCalculationRecord(incoming())
+          && incoming().calcId == calcId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(calcId)
+          && isOwner(userId)
+          && isValidCalculationRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().calcId == existing().calcId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'title', 'category', 'targetTimeSeconds', 'bestTimeSeconds', 'consecutiveCorrect', 'logs', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /ankiCards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidAnkiCardRecord(incoming())
+          && incoming().cardId == cardId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidAnkiCardRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().cardId == existing().cardId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'theoryId', 'deckName', 'front', 'back',
+            'commuteFront', 'commuteBack', 'keyPoint', 'sourceExam', 'tag',
+            'intervalDays', 'repetitions', 'easeFactor', 'learningStep', 'relearning', 'dueAt',
+            'lapses', 'isDeleted', 'deckMovedAt',
+            'nextReviewDate', 'lastReviewedDate', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /milestones/{monthKey} {
+        allow get: if isValidId(userId) && isValidId(monthKey) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(monthKey)
+          && isOwner(userId)
+          && isValidMilestoneRecord(incoming())
+          && incoming().monthKey == monthKey
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(monthKey)
+          && isOwner(userId)
+          && isValidMilestoneRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'phase', 'phaseName', 'targetMasteredPillars', 'targetTotalHours', 'focusTheoriesNote', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /dailyMenus/{menuKey} {
+        allow get: if isValidId(userId) && isValidId(menuKey) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(menuKey)
+          && isOwner(userId)
+          && isValidDailyMenuRecord(incoming())
+          && incoming().menuKey == menuKey
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(menuKey)
+          && isOwner(userId)
+          && isValidDailyMenuRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().menuKey == existing().menuKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'completedIds', 'doneFlag', 'numValue', 'idList', 'reviewCounts', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidChatMessageRecord(incoming())
+          && incoming().messageId == messageId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && isValidChatMessageRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().messageId == existing().messageId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'content', 'timestampLabel', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}

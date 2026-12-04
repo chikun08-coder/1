@@ -1,0 +1,490 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and cumulative study subject hours summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Bounded array of study subject hour trackers (max 10)."
+        },
+        "syncVersion": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "subjects", "syncVersion", "createdAt", "updatedAt"]
+    },
+    "TheoryProgress": {
+      "title": "TheoryProgress",
+      "description": "Per-theory pillar evaluations, practice stage, best scores, logs, and Anki SRS schedule.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "theoryId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "theoryNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "currentStage": {
+          "type": "number"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "bestTimeSeconds": {
+          "type": "number"
+        },
+        "lastPracticed": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "pillarStatuses": {
+          "type": "object"
+        },
+        "history": {
+          "type": "array"
+        },
+        "srs": {
+          "type": "object"
+        },
+        "isCustomTheory": {
+          "type": "boolean"
+        },
+        "customTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customCategory": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "customSubjectId": {
+          "type": "string",
+          "enum": ["resident", "liquor", "bookkeeping", "financial"]
+        },
+        "customLv4FullText": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "customLv2Outline": {
+          "type": "array"
+        },
+        "customLv3KeyRequirements": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "theoryId", "theoryNumber", "currentStage", "bestScore", "bestTimeSeconds", "pillarStatuses", "history", "createdAt", "updatedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Individual recorded study session log.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["resident", "liquor", "bookkeeping", "financial"]
+        },
+        "minutes": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["theory", "calculation", "exam", "anki"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sessionId", "date", "subjectId", "minutes", "type", "notes", "createdAt", "updatedAt"]
+    },
+    "CalculationRecord": {
+      "title": "CalculationRecord",
+      "description": "Calculation speed problem best records and practice logs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "calcId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["resident", "liquor", "bookkeeping", "financial"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "targetTimeSeconds": {
+          "type": "number"
+        },
+        "bestTimeSeconds": {
+          "type": "number"
+        },
+        "consecutiveCorrect": {
+          "type": "number"
+        },
+        "logs": {
+          "type": "array"
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "calcId", "subjectId", "title", "category", "targetTimeSeconds", "bestTimeSeconds", "consecutiveCorrect", "logs", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "AnkiCardRecord": {
+      "title": "AnkiCardRecord",
+      "description": "Spaced repetition Anki card state with dual-mode prompts and latest review timestamp.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "cardId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["resident", "liquor", "bookkeeping", "financial"]
+        },
+        "theoryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deckName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "front": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "back": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "commuteFront": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "commuteBack": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "keyPoint": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceExam": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "tag": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "intervalDays": {
+          "type": "number"
+        },
+        "repetitions": {
+          "type": "number"
+        },
+        "easeFactor": {
+          "type": "number"
+        },
+        "learningStep": {
+          "type": "number"
+        },
+        "relearning": {
+          "type": "boolean"
+        },
+        "dueAt": {
+          "type": "number"
+        },
+        "lapses": {
+          "type": "number"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "deckMovedAt": {
+          "type": "number"
+        },
+        "nextReviewDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "lastReviewedDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "cardId", "subjectId", "deckName", "front", "back", "intervalDays", "repetitions", "easeFactor", "nextReviewDate", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "MilestoneRecord": {
+      "title": "MilestoneRecord",
+      "description": "Monthly study target milestone configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "monthKey": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 32
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["basic", "applied", "pre_exam", "exam"]
+        },
+        "phaseName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "targetMasteredPillars": {
+          "type": "number"
+        },
+        "targetTotalHours": {
+          "type": "number"
+        },
+        "focusTheoriesNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "monthKey", "label", "phase", "phaseName", "targetMasteredPillars", "targetTotalHours", "focusTheoriesNote", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "DailyMenuRecord": {
+      "title": "DailyMenuRecord",
+      "description": "Daily drill/toggle completion flags, quotas, and fixed daily deck selections.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "menuKey": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["completed_items", "done_flag", "quota", "daily_ids", "anki_review_log"]
+        },
+        "completedIds": {
+          "type": "object"
+        },
+        "doneFlag": {
+          "type": "boolean"
+        },
+        "numValue": {
+          "type": "number"
+        },
+        "idList": {
+          "type": "array"
+        },
+        "reviewCounts": {
+          "type": "object"
+        },
+        "clientUpdatedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "menuKey", "kind", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "AI coach conversation message entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "messageId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "timestampLabel": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "messageId", "role", "content", "timestampLabel", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document storing owner identity, email, and subject study hour totals."
+    },
+    "/users/{userId}/theoryProgress/{theoryId}": {
+      "schema": { "$ref": "#/entities/TheoryProgress" },
+      "description": "Per-theory pillar statuses, training stage, practice logs, and Anki SRS progression."
+    },
+    "/users/{userId}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Individual study time log records."
+    },
+    "/users/{userId}/calculations/{calcId}": {
+      "schema": { "$ref": "#/entities/CalculationRecord" },
+      "description": "Calculation speed problems, best times, and practice logs."
+    },
+    "/users/{userId}/ankiCards/{cardId}": {
+      "schema": { "$ref": "#/entities/AnkiCardRecord" },
+      "description": "Anki flashcard recall schedule and metadata."
+    },
+    "/users/{userId}/milestones/{monthKey}": {
+      "schema": { "$ref": "#/entities/MilestoneRecord" },
+      "description": "Monthly exam preparation milestone targets."
+    },
+    "/users/{userId}/dailyMenus/{menuKey}": {
+      "schema": { "$ref": "#/entities/DailyMenuRecord" },
+      "description": "Daily review menu completions, quotas, and fixed daily ID lists."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "Trainer chat history entries."
+    }
+  }
+}
